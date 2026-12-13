@@ -182,7 +182,9 @@ def upload_document(
         # Check if document already exists (by hash)
         existing = db.query(models.Document).filter(
             models.Document.user_id == current_user.id,
-            models.Document.metadata_.op('->>')('file_hash') == file_hash
+            models.Document.metadata_.op('->>')('file_hash') == file_hash,
+            # A failed earlier upload of the same file must not block a retry
+            models.Document.processing_status != 'failed'
         ).first()
         
         if existing:
@@ -306,7 +308,9 @@ def upload_document_to_group(
         # Check if document already exists (by hash)
         existing = db.query(models.Document).filter(
             models.Document.user_id == current_user.id,
-            models.Document.metadata_.op('->>')('file_hash') == file_hash
+            models.Document.metadata_.op('->>')('file_hash') == file_hash,
+            # A failed earlier upload of the same file must not block a retry
+            models.Document.processing_status != 'failed'
         ).first()
         
         if existing:
@@ -333,8 +337,8 @@ def upload_document_to_group(
                     "type": "document_progress",
                     "doc_id": str(existing.id),
                     "document_id": str(existing.id),
-                    "progress": 100,
-                    "status": "completed",
+                    "progress": 100 if existing.processing_status == "completed" else 0,
+                    "status": existing.processing_status or "pending",
                     "message": f"Document already exists in this group",
                     "filename": existing.filename,
                     "is_duplicate": True,
@@ -362,8 +366,8 @@ def upload_document_to_group(
                     "type": "document_progress",
                     "doc_id": str(existing.id),
                     "document_id": str(existing.id),
-                    "progress": 100,
-                    "status": "completed",
+                    "progress": 100 if existing.processing_status == "completed" else 0,
+                    "status": existing.processing_status or "pending",
                     "message": f"Document already exists, added to group",
                     "filename": existing.filename,
                     "is_duplicate": True,
